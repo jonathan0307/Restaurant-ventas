@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRestaurantStore } from '../store/useRestaurantStore';
-import { DollarSign, Calendar, Search, FileDown, Filter, X } from 'lucide-react';
+import { DollarSign, Calendar, Search, FileDown, Filter, X, User } from 'lucide-react';
 // Mantenemos los imports por si la instalación local funciona
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -16,7 +16,6 @@ export const HistoryView = () => {
     const matchesTable = sale.tableName.toLowerCase().includes(filterTable.toLowerCase());
     if (!sale.date) return matchesTable;
     
-    // Procesamos la fecha del historial: "5/2/2026, ..." -> [5, 2, 2026]
     const datePart = sale.date.split(',')[0]; 
     const [day, month, year] = datePart.split('/').map(Number);
     const saleDateObj = new Date(year, month - 1, day);
@@ -33,10 +32,9 @@ export const HistoryView = () => {
 
   const totalFiltered = filteredHistory.reduce((acc, sale) => acc + sale.total, 0);
 
-  // --- FUNCIÓN DE EXPORTACIÓN BLINDADA ---
+  // --- FUNCIÓN DE EXPORTACIÓN BLINDADA CON SEGUIMIENTO DE PERSONAL ---
   const exportToPDF = () => {
     try {
-      // Intentamos usar la importación local, si falla usamos la global (window)
       const SelectedjsPDF = window.jspdf ? window.jspdf.jsPDF : jsPDF;
       
       if (!SelectedjsPDF) {
@@ -46,7 +44,6 @@ export const HistoryView = () => {
 
       const doc = new SelectedjsPDF();
       
-      // Encabezado del PDF
       doc.setFontSize(18);
       doc.setTextColor(40);
       doc.text("REPORTE DE VENTAS - RESTOSOFT", 14, 20);
@@ -57,15 +54,16 @@ export const HistoryView = () => {
       doc.text(`Rango filtrado: ${startDate || 'Inicio'} hasta ${endDate || 'Hoy'}`, 14, 35);
       doc.text(`Monto Total Filtrado: S/ ${totalFiltered.toFixed(2)}`, 14, 40);
 
-      const tableColumn = ["Fecha / Hora", "Mesa", "Productos", "Total"];
+      // Agregamos "Atendido por" a las columnas del PDF
+      const tableColumn = ["Fecha / Hora", "Mesa", "Atendido por", "Resumen", "Total"];
       const tableRows = filteredHistory.map(sale => [
         sale.date,
         sale.tableName,
+        sale.processedBy || 'Sistema', // Nueva columna de personal
         `${sale.items.length} ítems`,
         `S/ ${sale.total.toFixed(2)}`
       ]);
 
-      // Ejecución de la tabla
       doc.autoTable({
         head: [tableColumn],
         body: tableRows,
@@ -75,10 +73,10 @@ export const HistoryView = () => {
         alternateRowStyles: { fillColor: [245, 245, 245] }
       });
 
-      doc.save(`Ventas_RestoSoft_${new Date().toISOString().slice(0,10)}.pdf`);
+      doc.save(`Reporte_Auditoria_RestoSoft_${new Date().toISOString().slice(0,10)}.pdf`);
     } catch (error) {
       console.error("Error al generar PDF:", error);
-      alert("No se pudo generar el PDF automáticamente. Revisa la consola para más detalles.");
+      alert("No se pudo generar el PDF. Revisa la consola.");
     }
   };
 
@@ -171,6 +169,7 @@ export const HistoryView = () => {
             <tr>
               <th className="p-5">Fecha / Hora</th>
               <th className="p-5 text-center">Mesa</th>
+              <th className="p-5">Atendido por</th>
               <th className="p-5">Resumen</th>
               <th className="p-5 text-right">Total Cobrado</th>
             </tr>
@@ -178,7 +177,7 @@ export const HistoryView = () => {
           <tbody className="divide-y divide-slate-100 text-sm">
             {filteredHistory.length === 0 ? (
               <tr>
-                <td colSpan="4" className="p-20 text-center text-slate-300 italic">
+                <td colSpan="5" className="p-20 text-center text-slate-300 italic">
                   No se encontraron ventas con los criterios seleccionados.
                 </td>
               </tr>
@@ -195,6 +194,17 @@ export const HistoryView = () => {
                     <span className="bg-slate-900 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter">
                       {sale.tableName}
                     </span>
+                  </td>
+                  {/* NUEVA CELDA: Nombre del Personal */}
+                  <td className="p-5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 bg-orange-100 rounded-full flex items-center justify-center">
+                        <User size={12} className="text-orange-600" />
+                      </div>
+                      <span className="text-xs font-bold text-slate-700">
+                        {sale.processedBy || 'Sistema'}
+                      </span>
+                    </div>
                   </td>
                   <td className="p-5 text-slate-400 text-xs italic">
                     {sale.items.length} productos procesados

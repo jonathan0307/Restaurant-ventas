@@ -1,75 +1,101 @@
-import { LayoutDashboard, Utensils, ClipboardList, Settings } from 'lucide-react';
+import { LayoutDashboard, Utensils, History, Settings, LogOut, User as UserIcon } from 'lucide-react';
+import { useRestaurantStore } from '../store/useRestaurantStore';
 
-// Recibimos setView para cambiar la pantalla y currentView para saber cuál resaltar
 export const Sidebar = ({ setView, currentView }) => {
-  
+  // Extraemos el usuario actual y la función de logout del Store
+  const user = useRestaurantStore((state) => state.currentUser);
+  const logout = useRestaurantStore((state) => state.logout);
+
+  // Definimos los botones del menú con sus restricciones de rol
   const menuItems = [
     { 
       id: 'dashboard', 
-      icon: <LayoutDashboard />, 
-      label: 'Salón / Mesas' 
+      label: 'Salón / Mesas', 
+      icon: <LayoutDashboard size={20} />, 
+      roles: ['admin', 'waiter'] 
     },
     { 
       id: 'kitchen', 
-      icon: <Utensils />, 
-      label: 'Vista Cocina' 
+      label: 'Vista Cocina', 
+      icon: <Utensils size={20} />, 
+      roles: ['admin', 'chef'] 
     },
     { 
       id: 'orders', 
-      icon: <ClipboardList />, 
-      label: 'Historial' 
+      label: 'Historial', 
+      icon: <History size={20} />, 
+      roles: ['admin'] 
     },
     { 
       id: 'settings', 
-      icon: <Settings />, 
-      label: 'Ajustes' 
+      label: 'Ajustes', 
+      icon: <Settings size={20} />, 
+      roles: ['admin'] 
     },
   ];
 
+  const handleLogout = () => {
+    if (window.confirm("¿Estás seguro de que deseas cerrar sesión?")) {
+      logout();
+    }
+  };
+
   return (
-    <div className="h-screen w-64 bg-slate-900 text-white p-4 flex flex-col fixed z-20">
-      <div className="flex items-center gap-2 mb-10 px-2">
-        <div className="bg-orange-500 p-1.5 rounded-lg">
-          <Utensils size={24} className="text-white" />
+    <aside className="w-64 bg-slate-900 text-slate-300 h-screen fixed left-0 top-0 flex flex-col shadow-2xl z-40">
+      {/* LOGO */}
+      <div className="p-8 flex items-center gap-3">
+        <div className="bg-orange-500 p-2 rounded-xl">
+          <Utensils className="text-white" size={24} />
         </div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">Resto<span className="text-orange-500">Soft</span></h1>
+        <h1 className="text-2xl font-black text-white tracking-tight italic">RestoSoft</h1>
       </div>
 
-      <nav className="space-y-2 flex-1">
+      {/* NAVEGACIÓN DINÁMICA POR ROLES */}
+      <nav className="flex-1 px-4 space-y-2">
         {menuItems.map((item) => {
-          const isActive = currentView === item.id;
-          
+          // Si el rol del usuario no está en la lista permitida del item, no lo mostramos
+          if (user && !item.roles.includes(user.role)) return null;
+
           return (
-            <div 
-              key={item.id} 
+            <button
+              key={item.id}
               onClick={() => setView(item.id)}
-              className={`
-                flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 group
-                ${isActive 
-                  ? 'bg-orange-500 text-white shadow-lg shadow-orange-900/20' 
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'
-                }
-              `}
+              className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl font-bold transition-all ${
+                currentView === item.id 
+                  ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20' 
+                  : 'hover:bg-slate-800 hover:text-white'
+              }`}
             >
-              <div className={`${isActive ? 'text-white' : 'group-hover:text-orange-400'}`}>
-                {item.icon}
-              </div>
-              <span className="font-medium">{item.label}</span>
-              
-              {/* Indicador visual activo lateral */}
-              {isActive && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-              )}
-            </div>
+              {item.icon}
+              {item.label}
+              {currentView === item.id && <div className="ml-auto w-2 h-2 bg-white rounded-full" />}
+            </button>
           );
         })}
       </nav>
 
-      {/* Footer del Sidebar con info del sistema */}
-      <div className="mt-auto p-4 bg-slate-800/50 rounded-2xl border border-slate-700/50">
-        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mb-1">Usuario</p>
-        <p className="text-sm font-medium text-slate-200">Administrador</p>
+      {/* PERFIL DE USUARIO Y LOGOUT */}
+      <div className="p-4 mt-auto border-t border-slate-800">
+        <div className="bg-slate-800/50 p-4 rounded-3xl space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="bg-slate-700 p-2 rounded-full">
+              <UserIcon size={18} className="text-orange-400" />
+            </div>
+            <div className="overflow-hidden">
+              <p className="text-white text-sm font-bold truncate">{user?.name}</p>
+              <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">{user?.role}</p>
+            </div>
+          </div>
+          
+          <button 
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white py-3 rounded-xl text-xs font-bold transition-all border border-red-500/20"
+          >
+            <LogOut size={16} />
+            CERRAR SESIÓN
+          </button>
+        </div>
       </div>
-    </div>
+    </aside>
   );
 };
